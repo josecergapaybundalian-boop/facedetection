@@ -1,0 +1,242 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Person Identifier</title>
+
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,Helvetica,sans-serif;
+}
+
+body{
+background:#101522;
+color:white;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+overflow:hidden;
+}
+
+.container{
+width:900px;
+max-width:95%;
+text-align:center;
+}
+
+h1{
+margin-bottom:20px;
+color:#00ffff;
+}
+
+.video-container{
+position:relative;
+display:inline-block;
+border:4px solid cyan;
+border-radius:15px;
+overflow:hidden;
+}
+
+video{
+width:700px;
+max-width:100%;
+border-radius:10px;
+}
+
+canvas{
+position:absolute;
+left:0;
+top:0;
+}
+
+.info{
+margin-top:20px;
+background:#1d2638;
+padding:20px;
+border-radius:12px;
+font-size:20px;
+line-height:1.8;
+}
+
+.status{
+margin-top:10px;
+font-size:18px;
+color:lime;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>AI Person Identifier</h1>
+
+<div class="video-container">
+<video id="video" autoplay muted playsinline></video>
+</div>
+
+<div class="info">
+
+<div id="category">
+Category :
+</div>
+
+<div id="age">
+Estimated Age :
+</div>
+
+<div id="gender">
+Gender :
+</div>
+
+<div class="status" id="status">
+Loading AI Models...
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const video=document.getElementById("video");
+
+Promise.all([
+
+faceapi.nets.tinyFaceDetector.loadFromUri("./models"),
+faceapi.nets.faceLandmark68Net.loadFromUri("./models"),
+faceapi.nets.faceExpressionNet.loadFromUri("./models"),
+faceapi.nets.ageGenderNet.loadFromUri("./models")
+
+]).then(startCamera);
+
+async function startCamera(){
+
+document.getElementById("status").innerHTML="Starting Camera...";
+
+const stream=await navigator.mediaDevices.getUserMedia({
+
+video:{
+facingMode:"user"
+},
+audio:false
+
+});
+
+video.srcObject=stream;
+
+}
+
+video.addEventListener("play",()=>{
+
+document.getElementById("status").innerHTML="Camera Ready";
+
+const canvas=faceapi.createCanvasFromMedia(video);
+
+document.querySelector(".video-container").append(canvas);
+
+const displaySize={
+
+width:video.clientWidth,
+height:video.clientHeight
+
+};
+
+faceapi.matchDimensions(canvas,displaySize);
+
+setInterval(async()=>{
+
+const detections=await faceapi
+.detectAllFaces(video,new faceapi.TinyFaceDetectorOptions())
+.withFaceLandmarks()
+.withAgeAndGender();
+
+const resized=faceapi.resizeResults(detections,displaySize);
+
+canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
+
+faceapi.draw.drawDetections(canvas,resized);
+
+resized.forEach(result=>{
+
+const age=Math.round(result.age);
+
+const gender=result.gender;
+
+let category="";
+
+if(gender==="male"){
+
+if(age<=12)
+category="Boy";
+
+else if(age<=17)
+category="Teen Boy";
+
+else if(age<60)
+category="Man";
+
+else
+category="Old Man";
+
+}else{
+
+if(age<=12)
+category="Girl";
+
+else if(age<=17)
+category="Teen Girl";
+
+else if(age<60)
+category="Woman";
+
+else
+category="Old Woman";
+
+}
+
+document.getElementById("category").innerHTML=
+"<b>Category:</b> "+category;
+
+document.getElementById("age").innerHTML=
+"<b>Estimated Age:</b> "+age+" years";
+
+document.getElementById("gender").innerHTML=
+"<b>Gender:</b> "+gender;
+
+const drawBox=new faceapi.draw.DrawBox(
+
+result.detection.box,
+
+{
+label:
+category+
+" | "+
+age+
+" yrs"
+}
+
+);
+
+drawBox.draw(canvas);
+
+});
+
+},300);
+
+});
+
+</script>
+
+</body>
+</html>
